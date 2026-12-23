@@ -21,6 +21,7 @@ import { WindowState } from "../platform/models/domain/window-state";
 import { applyMainWindowStyles, applyPopupModalStyles } from "../platform/popup-modal-styles";
 import { DesktopSettingsService } from "../platform/services/desktop-settings.service";
 import { cleanUserAgent, DEV_ICON_FILE, isDev } from "../utils";
+import { QUICK_ACCESS_FLAG } from "../vault/quick-access/quick-access-command";
 
 import {
   isFlatpak,
@@ -242,7 +243,12 @@ export class WindowMain {
             } else if (newValue.isModalModeActive) {
               // Apply the popup modal styles
               this.logService.info("Applying popup modal styles", newValue.modalPosition);
-              applyPopupModalStyles(win, newValue.showTrafficButtons, newValue.modalPosition);
+              applyPopupModalStyles(
+                win,
+                newValue.showTrafficButtons,
+                newValue.modalPosition,
+                newValue.modalSize,
+              );
               win.show();
             }
           });
@@ -263,7 +269,10 @@ export class WindowMain {
             // Someone tried to run a second instance (e.g. launching from the desktop
             // icon or terminal while already running). Always bring us to the foreground.
             await this.startup;
-            if (this.focusWindowCallback != null) {
+            if (argv.includes(QUICK_ACCESS_FLAG)) {
+              // The renderer shows the window itself, as the Quick Access popup or, when
+              // the vault is locked, as the full app. Focusing here would flash the full window.
+            } else if (this.focusWindowCallback != null) {
               void this.focusWindowCallback();
             } else {
               this.withWindow((win) => {

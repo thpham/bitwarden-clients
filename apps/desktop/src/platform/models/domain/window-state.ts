@@ -14,4 +14,5 @@ export class ModalModeState {
   isModalModeActive = false;
   showTrafficButtons?: boolean;
   modalPosition?: { x: number; y: number }; // Modal position is often passed from the native UI
+  modalSize?: { width: number; height: number }; // Defaults to the passkey popup's size
 }

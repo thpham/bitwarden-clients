@@ -8,6 +8,7 @@
       #searchInput
       type="text"
       [formControl]="searchControl"
+      (mousedown)="onSearchMousedown()"
       [placeholder]="'searchVault' | i18n"
       [attr.aria-label]="'searchVault' | i18n"
       aria-controls="qa-results"

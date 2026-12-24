@@ -120,14 +120,23 @@ export class QuickAccessComponent {
   private readonly closing = signal(false);
   /** Only a window that had focus closes on blur, not one still being shown. */
   private readonly hadFocus = signal(document.hasFocus());
+  /**
+   * The search text is still selected as the window opened with it, not by the user: Ctrl+C
+   * copies the username rather than that text.
+   */
+  private readonly queryPreselected = signal(false);
 
   constructor() {
-    this.searchControl.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe((query) => this.quickAccessService.lastQuery.set(query));
+    this.searchControl.valueChanges.pipe(takeUntilDestroyed()).subscribe((query) => {
+      this.queryPreselected.set(false);
+      this.quickAccessService.lastQuery.set(query);
+    });
 
     // The last search comes back selected: typing replaces it.
-    afterNextRender(() => this.searchInput().nativeElement.select());
+    afterNextRender(() => {
+      this.searchInput().nativeElement.select();
+      this.queryPreselected.set(true);
+    });
 
     effect(() => {
       const id =
@@ -188,12 +197,21 @@ export class QuickAccessComponent {
     const key = event.key.toLowerCase();
 
     if (ctrl && key === "c") {
-      if (this.view() === "list" && input.selectionStart !== input.selectionEnd) {
+      if (
+        this.view() === "list" &&
+        !this.queryPreselected() &&
+        input.selectionStart !== input.selectionEnd
+      ) {
         return; // let the user copy their own search text
       }
       event.preventDefault();
       await this.copyAction(event.altKey ? "totp" : event.shiftKey ? "password" : "username");
       return;
+    }
+
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+      // Any other key may move or change the selection in the search box.
+      this.queryPreselected.set(false);
     }
 
     if (ctrl && event.shiftKey && key === "o") {
@@ -247,6 +265,11 @@ export class QuickAccessComponent {
         }
         break;
     }
+  }
+
+  /** The user selects in the search box with the mouse. */
+  protected onSearchMousedown() {
+    this.queryPreselected.set(false);
   }
 
   protected onWindowFocus() {

@@ -237,6 +237,47 @@ describe("QuickAccessComponent", () => {
 
       expect(copyCipherFieldService.copy).not.toHaveBeenCalled();
     }));
+
+    it("copies with Ctrl+C when the last search comes back selected on opening", fakeAsync(() => {
+      quickAccessService.lastQuery.set("github");
+      create();
+      expect(input().selectionEnd! - input().selectionStart!).toBe("github".length);
+
+      press("c", { ctrlKey: true });
+
+      expect(copyCipherFieldService.copy).toHaveBeenCalledWith("alice", "username", github);
+    }));
+
+    it("still copies after moving through the results of the reopened search", fakeAsync(() => {
+      quickAccessService.lastQuery.set("git");
+      create();
+      press("ArrowDown");
+
+      press("c", { ctrlKey: true });
+
+      expect(copyCipherFieldService.copy).toHaveBeenCalledWith("bob", "username", gitlab);
+    }));
+
+    it("leaves Ctrl+C to the search box once the user selects in it themselves", fakeAsync(() => {
+      quickAccessService.lastQuery.set("github");
+      create();
+      input().dispatchEvent(new MouseEvent("mousedown"));
+      input().setSelectionRange(0, 3);
+
+      press("c", { ctrlKey: true });
+
+      expect(copyCipherFieldService.copy).not.toHaveBeenCalled();
+    }));
+
+    it("leaves Ctrl+C to the search box after Ctrl+A in the reopened search", fakeAsync(() => {
+      quickAccessService.lastQuery.set("github");
+      create();
+      press("a", { ctrlKey: true });
+
+      press("c", { ctrlKey: true });
+
+      expect(copyCipherFieldService.copy).not.toHaveBeenCalled();
+    }));
   });
 
   describe("Enter", () => {

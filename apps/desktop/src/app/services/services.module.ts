@@ -231,6 +231,7 @@ import { DesktopDeviceManagementComponentService } from "../../services/desktop-
 import { DuckDuckGoMessageHandlerService } from "../../services/duckduckgo-message-handler.service";
 import { EncryptedMessageHandlerService } from "../../services/encrypted-message-handler.service";
 import { NativeMessagingService } from "../../services/native-messaging.service";
+import { QuickAccessSettingsService } from "../../vault/quick-access/quick-access-settings.service";
 import { DesktopCipherService } from "../../vault/services/desktop-cipher.service";
 import { DesktopShareItemPresenter } from "../tools/share-item/desktop-share-item.presenter";
 
@@ -521,6 +522,10 @@ const safeProviders: SafeProvider[] = [
   }),
   safeProvider({
     provide: DesktopAutofillSettingsService,
+    deps: [StateProvider],
+  }),
+  safeProvider({
+    provide: QuickAccessSettingsService,
     deps: [StateProvider],
   }),
   safeProvider({

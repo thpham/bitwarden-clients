@@ -2,7 +2,7 @@
 // @ts-strict-ignore
 import * as path from "path";
 
-import { app } from "electron";
+import { app, globalShortcut } from "electron";
 import { Subject, firstValueFrom } from "rxjs";
 
 import { PolicyService } from "@bitwarden/common/admin-console/abstractions/policy/policy.service.abstraction";
@@ -88,10 +88,12 @@ import { I18nMainService } from "./platform/services/i18n.main.service";
 import { IpcMainService } from "./platform/services/ipc.main.service";
 import { ElectronMainMessagingService } from "./services/electron-main-messaging.service";
 import { MainSdkLoadService } from "./services/main-sdk-load-service";
+import { MainQuickAccessService } from "./vault/quick-access/main-quick-access.service";
 import {
   OPEN_QUICK_ACCESS_COMMAND,
   QUICK_ACCESS_FLAG,
 } from "./vault/quick-access/quick-access-command";
+import { QuickAccessSettingsService } from "./vault/quick-access/quick-access-settings.service";
 
 export class Main {
   logService: ElectronLogMainService;
@@ -128,6 +130,8 @@ export class Main {
   sdkLoadService: SdkLoadService;
   mainDesktopAutotypeMvpService: MainDesktopAutotypeMvpService;
   mainDesktopAutotypeService: MainDesktopAutotypeService;
+  quickAccessSettingsService: QuickAccessSettingsService;
+  mainQuickAccessService: MainQuickAccessService;
   ssoCookieMain: SsoCookieMain;
   ipcService: IpcService;
   /** Read-only: main must not write policy state, the renderer would not observe it. */
@@ -393,6 +397,14 @@ export class Main {
 
     this.desktopAutofillSettingsService = new DesktopAutofillSettingsService(stateProvider);
 
+    this.quickAccessSettingsService = new QuickAccessSettingsService(stateProvider);
+    this.mainQuickAccessService = new MainQuickAccessService(
+      this.quickAccessSettingsService,
+      this.messagingService,
+      this.logService,
+      globalShortcut,
+    );
+
     this.clipboardMain = new ClipboardMain();
     this.clipboardMain.init();
 
@@ -430,6 +442,7 @@ export class Main {
     app.on("will-quit", () => {
       this.mainDesktopAutotypeMvpService.dispose();
       this.mainDesktopAutotypeService.dispose();
+      this.mainQuickAccessService.dispose();
       this.storageService.dispose();
     });
   }
@@ -468,6 +481,8 @@ export class Main {
         await this.mainDesktopAutotypeService.init();
 
         await this.windowMain.init(showWindow);
+        // Electron is ready here, which global shortcuts need.
+        this.mainQuickAccessService.init();
         this.ssoCookieMain.init(this.windowMain.session);
         await this.i18nService.init();
         await this.messagingMain.init();

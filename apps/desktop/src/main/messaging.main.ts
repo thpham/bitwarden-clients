@@ -7,6 +7,7 @@ import { autostart } from "@bitwarden/desktop-napi";
 
 import { Main } from "../main";
 import { DesktopSettingsService } from "../platform/services/desktop-settings.service";
+import { GET_QUICK_ACCESS_SHORTCUT_STATUS_COMMAND } from "../vault/quick-access/quick-access-command";
 
 import { MenuUpdateRequest } from "./menu/menu.updater";
 
@@ -43,6 +44,9 @@ export class MessagingMain {
         break;
       case "scheduleNextSync":
         this.scheduleNextSync();
+        break;
+      case GET_QUICK_ACCESS_SHORTCUT_STATUS_COMMAND:
+        this.main.mainQuickAccessService.sendStatus();
         break;
       case "updateAppMenu":
         // FIXME: Verify that this floating promise is intentional. If it is, add an explanatory comment and ensure there is proper error handling.

@@ -1700,14 +1700,16 @@
     "description": "Settings checkbox that turns on the global keyboard shortcut opening Quick Access; the shortcut follows it."
   },
   "quickAccessShortcutDesc": {
-    "message": "Opens Quick Access from any app, to search the vault and copy a field."
+    "message": "Opens Quick Access from any app, to search the vault and copy a field.",
+    "description": "Hint under the Quick Access shortcut setting, shown while the setting is on."
   },
   "quickAccessShortcutLinuxDesc": {
     "message": "On Wayland desktops, add a shortcut in your desktop's settings that runs: bitwarden --quick-access",
     "description": "\"bitwarden --quick-access\" is a command and must not be translated."
   },
   "quickAccessShortcutUnavailable": {
-    "message": "This shortcut is used by another app or cannot be registered. Choose another."
+    "message": "This shortcut is used by another app or cannot be registered. Choose another.",
+    "description": "Error under the Quick Access shortcut setting when the operating system refuses the shortcut."
   },
   "quickAccessShortcutDialogTitle": {
     "message": "Quick Access shortcut",

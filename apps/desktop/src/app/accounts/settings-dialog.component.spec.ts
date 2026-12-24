@@ -1792,6 +1792,14 @@ describe("SettingsDialogComponent", () => {
 
       expect(keys.filter((key) => !messages[key]?.message)).toEqual([]);
     });
+
+    it("gives translators a description for every new Quick Access key", () => {
+      const messages: Record<string, { description?: string }> = enMessages;
+      const keys = Object.keys(messages).filter((key) => key.startsWith("quickAccessShortcut"));
+
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((key) => !messages[key]?.description)).toEqual([]);
+    });
   });
 
   describe("passkey provider setting", () => {

@@ -1695,6 +1695,14 @@
     "message": "Open in Bitwarden",
     "description": "Quick Access action that closes the panel and shows the item in the full app."
   },
+  "quickAccessShortcutDialogTitle": {
+    "message": "Quick Access shortcut",
+    "description": "Title of the dialog that sets the global keyboard shortcut opening Quick Access."
+  },
+  "quickAccessShortcutDialogHelp": {
+    "message": "Press the keys together: one or more of Ctrl, Alt, Shift and the Windows or Command key, then a letter, a digit or Space.",
+    "description": "Help text in the Quick Access shortcut dialog. Ctrl, Alt, Shift, Windows and Command are key names."
+  },
   "noValueEntered": {
     "message": "No value entered",
     "description": "Screen reader announcement appended to a custom field's name when the field has no value entered."

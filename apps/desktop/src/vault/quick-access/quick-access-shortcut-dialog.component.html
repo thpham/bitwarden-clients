@@ -1,0 +1,44 @@
+<bit-dialog dialogSize="small">
+  <span bitDialogTitle>{{ "quickAccessShortcutDialogTitle" | i18n }}</span>
+  <div bitDialogContent>
+    <p>{{ "quickAccessShortcutDialogHelp" | i18n }}</p>
+    <bit-form-field>
+      <bit-label>{{ "typeShortcut" | i18n }}</bit-label>
+      <input
+        id="quick-access-shortcut-input"
+        class="tw-font-mono"
+        bitInput
+        type="text"
+        readonly
+        [value]="display()"
+        (keydown)="onKeydown($event)"
+        (paste)="onTextInsert($event)"
+        (drop)="onTextInsert($event)"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+      />
+    </bit-form-field>
+  </div>
+  <ng-container bitDialogFooter>
+    <button
+      id="quick-access-shortcut-save"
+      type="button"
+      bitButton
+      buttonType="primary"
+      [disabled]="!canSave()"
+      (click)="save()"
+    >
+      {{ "save" | i18n }}
+    </button>
+    <button
+      id="quick-access-shortcut-cancel"
+      type="button"
+      bitButton
+      buttonType="secondary"
+      (click)="cancel()"
+    >
+      {{ "cancel" | i18n }}
+    </button>
+  </ng-container>
+</bit-dialog>

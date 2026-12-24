@@ -17,6 +17,7 @@ export {
   CopyFieldAction,
 } from "./services/copy-cipher-field.service";
 export { CopyCipherFieldDirective } from "./components/copy-cipher-field.directive";
+export { BitTotpCountdownComponent } from "./components/totp-countdown/totp-countdown.component";
 export {
   VaultCopyButtonsService,
   CopyButtonDisplayMode,

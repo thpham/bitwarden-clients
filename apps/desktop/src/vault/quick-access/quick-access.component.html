@@ -1,0 +1,150 @@
+<div class="tw-p-2.5">
+  <div class="tw-relative tw-flex tw-items-center">
+    <bit-icon
+      name="bwi-search"
+      class="tw-pointer-events-none tw-absolute tw-left-3 tw-text-fg-brand"
+    ></bit-icon>
+    <input
+      #searchInput
+      type="text"
+      [formControl]="searchControl"
+      (mousedown)="onSearchMousedown()"
+      [placeholder]="'searchVault' | i18n"
+      [attr.aria-label]="'searchVault' | i18n"
+      aria-controls="qa-results"
+      autocomplete="off"
+      spellcheck="false"
+      class="tw-w-full tw-rounded-lg tw-border-2 tw-border-solid tw-border-border-base tw-bg-bg-secondary tw-py-2 tw-px-9 tw-text-base tw-text-fg-body focus:tw-border-border-focus focus:tw-outline-none"
+    />
+    @if (query()) {
+      <button
+        type="button"
+        tabindex="-1"
+        class="tw-absolute tw-right-2 tw-flex tw-size-6 tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-bg-transparent tw-text-fg-body-subtle hover:tw-bg-bg-hover"
+        [attr.aria-label]="'clear' | i18n"
+        (click)="clearSearch()"
+      >
+        <bit-icon name="bwi-close"></bit-icon>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="tw-min-h-0 tw-flex-1">
+  @if (view() === "item" && selected(); as cipher) {
+    <div class="tw-flex tw-h-full tw-flex-col">
+      <div class="tw-flex tw-items-center tw-gap-3 tw-px-4 tw-pb-3 tw-pt-1">
+        <app-vault-icon [cipher]="cipher" [size]="36" [coloredIcon]="true"></app-vault-icon>
+        <div class="tw-min-w-0 tw-flex-1">
+          <div class="tw-truncate tw-font-semibold tw-text-fg-heading">{{ cipher.name }}</div>
+          <div class="tw-truncate tw-text-sm tw-text-fg-body-subtle">{{ details(cipher) }}</div>
+        </div>
+        <button
+          type="button"
+          tabindex="-1"
+          class="tw-flex tw-size-7 tw-items-center tw-justify-center tw-rounded-full tw-border-0 tw-bg-transparent tw-text-fg-body-subtle hover:tw-bg-bg-hover"
+          [attr.aria-label]="'back' | i18n"
+          (click)="backToList()"
+        >
+          <bit-icon name="bwi-close"></bit-icon>
+        </button>
+      </div>
+      <ul
+        role="menu"
+        class="tw-relative tw-m-0 tw-min-h-0 tw-flex-1 tw-list-none tw-overflow-y-auto tw-border-0 tw-border-t tw-border-solid tw-border-border-base tw-p-2"
+      >
+        @for (action of actions(); track $index; let j = $index) {
+          @if (action.separatorBefore) {
+            <li
+              role="separator"
+              class="tw-mx-1 tw-my-2 tw-border-0 tw-border-t tw-border-solid tw-border-border-base"
+            ></li>
+          }
+          <li
+            [id]="'qa-action-' + j"
+            role="menuitem"
+            class="tw-flex tw-cursor-pointer tw-items-center tw-justify-between tw-gap-4 tw-rounded-md tw-px-3 tw-py-1.5"
+            [ngClass]="j === actionIndex() ? selectedRowClass : ''"
+            [class.hover:tw-bg-bg-hover]="j !== actionIndex()"
+            (click)="run(action)"
+          >
+            <span class="tw-flex tw-min-w-0 tw-items-center tw-gap-2">
+              <span class="tw-shrink-0">{{ action.label }}</span>
+              @if (action.detail) {
+                <span class="tw-truncate tw-text-sm tw-text-fg-body-subtle">{{
+                  action.detail
+                }}</span>
+              }
+              @if (action.totpKey) {
+                <span bitTotpCountdown class="tw-shrink-0" [totpKey]="action.totpKey"></span>
+              }
+            </span>
+            @if (action.shortcut) {
+              <bit-kbd class="tw-shrink-0" [keys]="action.shortcut"></bit-kbd>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  } @else {
+    <!-- Rows are positioned: the favicons inside are absolute, and would otherwise
+         stretch the whole page instead of scrolling with the list. -->
+    <ul
+      id="qa-results"
+      role="listbox"
+      class="tw-relative tw-m-0 tw-h-full tw-list-none tw-overflow-y-auto tw-px-2.5 tw-pb-2"
+    >
+      @for (cipher of results(); track cipher.id; let i = $index) {
+        <li
+          [id]="'qa-item-' + i"
+          role="option"
+          [attr.aria-selected]="i === selectedIndex()"
+          class="tw-relative tw-flex tw-cursor-pointer tw-items-center tw-gap-2.5 tw-rounded-md tw-px-2 tw-py-1.5"
+          [ngClass]="i === selectedIndex() ? selectedRowClass : ''"
+          [class.hover:tw-bg-bg-hover]="i !== selectedIndex()"
+          (click)="select(i)"
+          (dblclick)="openItem()"
+        >
+          <app-vault-icon [cipher]="cipher" [size]="20"></app-vault-icon>
+          <span class="tw-min-w-0 tw-flex-1 tw-truncate">
+            <span class="tw-font-semibold">{{ cipher.name }}</span>
+            @if (details(cipher); as details) {
+              <span class="tw-text-fg-body-subtle"> - {{ details }}</span>
+            }
+          </span>
+          @if (i === selectedIndex() && canLaunch(cipher)) {
+            <span class="tw-shrink-0 tw-text-sm tw-font-semibold">{{
+              "launchWebsite" | i18n
+            }}</span>
+          }
+        </li>
+      } @empty {
+        @if (query()) {
+          <li class="tw-p-4 tw-text-center tw-text-fg-body-subtle">
+            {{ "noItemsInList" | i18n }}
+          </li>
+        }
+      }
+    </ul>
+  }
+</div>
+
+<footer
+  class="tw-flex tw-items-center tw-gap-5 tw-whitespace-nowrap tw-border-0 tw-border-t tw-border-solid tw-border-border-base tw-bg-bg-secondary tw-px-4 tw-py-2.5 tw-text-sm"
+>
+  @if (view() === "item") {
+    <span class="tw-flex tw-items-center tw-gap-2">
+      <bit-kbd [keys]="['Esc']"></bit-kbd> {{ "back" | i18n }}
+    </span>
+  } @else {
+    <span class="tw-flex tw-items-center tw-gap-2">
+      <bit-kbd [keys]="['modifier', 'C']"></bit-kbd> {{ "copyUsername" | i18n }}
+    </span>
+    <span class="tw-flex tw-items-center tw-gap-2">
+      <bit-kbd [keys]="['modifier', 'Shift', 'C']"></bit-kbd> {{ "copyPassword" | i18n }}
+    </span>
+    <span class="tw-flex tw-items-center tw-gap-2">
+      <bit-kbd [keys]="['→']"></bit-kbd> {{ "quickAccessMoreActions" | i18n }}
+    </span>
+  }
+</footer>

@@ -34,6 +34,7 @@ import { I18nRendererService } from "../../platform/services/i18n.renderer.servi
 import { ServerCommunicationConfigService } from "../../platform/services/server-communication-config/server-communication-config.service";
 import { VersionService } from "../../platform/services/version.service";
 import { NativeMessagingService } from "../../services/native-messaging.service";
+import { DesktopQuickAccessService } from "../../vault/quick-access/desktop-quick-access.service";
 
 import { NativeFilePickerService } from "./native-file-picker.service";
 import { UpdateRestartService } from "./update-restart.service";
@@ -42,6 +43,7 @@ import { UpdateRestartService } from "./update-restart.service";
 export class InitService {
   private readonly flightRecorderForwarding = inject(FlightRecorderForwardingService);
   private readonly nativeFilePickerService = inject(NativeFilePickerService);
+  private readonly quickAccessService = inject(DesktopQuickAccessService);
 
   constructor(
     @Inject(WINDOW) private win: Window,
@@ -133,6 +135,7 @@ export class InitService {
       await this.autofillService.init();
       await this.autotypeMvpService.init();
       await this.autotypeService.init();
+      this.quickAccessService.init();
     };
   }
 }

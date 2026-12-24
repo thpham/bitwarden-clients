@@ -88,6 +88,10 @@ import { I18nMainService } from "./platform/services/i18n.main.service";
 import { IpcMainService } from "./platform/services/ipc.main.service";
 import { ElectronMainMessagingService } from "./services/electron-main-messaging.service";
 import { MainSdkLoadService } from "./services/main-sdk-load-service";
+import {
+  OPEN_QUICK_ACCESS_COMMAND,
+  QUICK_ACCESS_FLAG,
+} from "./vault/quick-access/quick-access-command";
 
 export class Main {
   logService: ElectronLogMainService;
@@ -551,6 +555,10 @@ export class Main {
   }
 
   private processDeepLink(argv: string[]): void {
+    if (argv.includes(QUICK_ACCESS_FLAG)) {
+      this.messagingService.send(OPEN_QUICK_ACCESS_COMMAND);
+    }
+
     argv
       .filter((s) => s.indexOf("bitwarden://") === 0)
       .forEach((s) => {

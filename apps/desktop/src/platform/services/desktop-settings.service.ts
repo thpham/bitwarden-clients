@@ -228,11 +228,13 @@ export class DesktopSettingsService {
     value: boolean,
     showTrafficButtons?: boolean,
     modalPosition?: { x: number; y: number },
+    modalSize?: { width: number; height: number },
   ) {
     await this.modalModeState.update(() => ({
       isModalModeActive: value,
       showTrafficButtons,
       modalPosition,
+      modalSize,
     }));
   }
 

@@ -1687,6 +1687,14 @@
   "noItemsInList": {
     "message": "There are no items to list."
   },
+  "quickAccessMoreActions": {
+    "message": "More actions",
+    "description": "Quick Access footer hint for the right arrow key, which opens the selected item's actions."
+  },
+  "quickAccessOpenInApp": {
+    "message": "Open in Bitwarden",
+    "description": "Quick Access action that closes the panel and shows the item in the full app."
+  },
   "noValueEntered": {
     "message": "No value entered",
     "description": "Screen reader announcement appended to a custom field's name when the field has no value entered."

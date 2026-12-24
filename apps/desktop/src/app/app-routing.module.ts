@@ -76,6 +76,8 @@ import { Fido2VaultComponent } from "../autofill/modal/credentials/fido2-vault.c
 import { MyFoldersComponent } from "../vault/app/my-folders/my-folders.component";
 import { SharedFoldersComponent } from "../vault/app/shared-folders/shared-folders.component";
 import { VaultComponent } from "../vault/app/vault-v3/vault.component";
+import { QUICK_ACCESS_ROUTE } from "../vault/quick-access/desktop-quick-access.service";
+import { QuickAccessComponent } from "../vault/quick-access/quick-access.component";
 
 import { SettingsLayoutComponent } from "./accounts/settings/settings-layout.component";
 import { SETTINGS_ROUTES } from "./accounts/settings/settings.routes";
@@ -162,6 +164,11 @@ export const routes: Routes = [
   {
     path: "fido2-rp-id-not-allowed",
     component: Fido2RpIdNotAllowedComponent,
+  },
+  {
+    path: QUICK_ACCESS_ROUTE,
+    component: QuickAccessComponent,
+    canActivate: [authGuard],
   },
   {
     path: "",

@@ -1,7 +1,7 @@
 import { DestroyRef, inject, Injectable, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
-import { concatMap, firstValueFrom } from "rxjs";
+import { concatMap, filter, firstValueFrom, fromEvent, map, race } from "rxjs";
 
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
@@ -14,10 +14,15 @@ import { DesktopSettingsService } from "../../platform/services/desktop-settings
 import { OPEN_QUICK_ACCESS_COMMAND } from "./quick-access-command";
 
 const OPEN_QUICK_ACCESS = new CommandDefinition<Record<string, never>>(OPEN_QUICK_ACCESS_COMMAND);
+/** Sent by the lock screen once it has finished unlocking (migrations, sync started). */
+const UNLOCKED = new CommandDefinition<Record<string, never>>("unlocked");
 
 export const QUICK_ACCESS_ROUTE = "quick-access";
 
 const QUICK_ACCESS_SIZE = { width: 580, height: 440 };
+
+/** Not translated: window manager rules match it, e.g. a Hyprland rule that floats it. */
+const QUICK_ACCESS_WINDOW_TITLE = "Bitwarden Quick Access";
 
 /**
  * Opens and closes Quick Access: a small always-on-top search window, in the spirit of
@@ -25,7 +30,7 @@ const QUICK_ACCESS_SIZE = { width: 580, height: 440 };
  *
  * It reuses the passkey modal mode: the main window shrinks to a popup and shows the
  * Quick Access route, so the panel works on the already unlocked vault and decrypted
- * values never leave this renderer.
+ * values never leave this renderer. A locked vault is unlocked in the popup first.
  */
 @Injectable({ providedIn: "root" })
 export class DesktopQuickAccessService {
@@ -45,6 +50,7 @@ export class DesktopQuickAccessService {
    * when the window was hidden (the usual case: the app sits in the tray).
    */
   private readonly appUrlToRestore = signal<string | null>(null);
+  private readonly titleToRestore = signal<string | null>(null);
 
   init() {
     this.messageListener
@@ -58,13 +64,6 @@ export class DesktopQuickAccessService {
 
   async open(): Promise<void> {
     try {
-      const status = await firstValueFrom(this.authService.activeAccountStatus$);
-      if (status !== AuthenticationStatus.Unlocked) {
-        // The prototype unlocks in the full window; Quick Access opens on the next shortcut.
-        ipc.platform.focusWindow();
-        return;
-      }
-
       const modalMode = await firstValueFrom(this.desktopSettingsService.modalMode$);
       if (modalMode?.isModalModeActive) {
         // Already open (the shortcut pressed twice), or a passkey prompt owns the window.
@@ -72,21 +71,26 @@ export class DesktopQuickAccessService {
         return;
       }
 
-      // Quick Access borrows the main window. A visible one is hidden first: window
-      // managers apply their rules when a window appears, so a tiled app window would
-      // otherwise keep its tile instead of becoming the floating popup.
-      if (await ipc.platform.isWindowVisible()) {
-        this.appUrlToRestore.set(this.router.url);
-        ipc.platform.hideWindow();
-      } else {
-        this.appUrlToRestore.set(null);
+      const status = await firstValueFrom(this.authService.activeAccountStatus$);
+      if (status === AuthenticationStatus.LoggedOut) {
+        // Logging in needs the full app.
+        ipc.platform.focusWindow();
+        return;
       }
 
-      // Route first, modal mode last: the window then shows (maps) with the Quick Access
-      // title already set, which window managers such as Hyprland match to float it.
-      await this.accountService.setShowHeader(false);
-      await this.router.navigate([QUICK_ACCESS_ROUTE]);
-      await this.desktopSettingsService.setModalMode(true, false, undefined, QUICK_ACCESS_SIZE);
+      await this.showPopup(
+        status === AuthenticationStatus.Unlocked
+          ? [QUICK_ACCESS_ROUTE]
+          : ["/lock", { "disable-redirect": true }],
+      );
+
+      if (status !== AuthenticationStatus.Unlocked) {
+        if (await this.waitForUnlock()) {
+          await this.router.navigate([QUICK_ACCESS_ROUTE]);
+        } else {
+          await this.close();
+        }
+      }
     } catch (e) {
       this.logService.error("[QuickAccess] Failed to open", e);
     }
@@ -110,8 +114,51 @@ export class DesktopQuickAccessService {
     ipc.platform.focusWindow();
   }
 
+  /** Turns the main window into the popup, showing `route`. */
+  private async showPopup(route: unknown[]): Promise<void> {
+    // A visible app window is hidden first: window managers apply their rules when a
+    // window appears, so a tiled app window would otherwise keep its tile instead of
+    // becoming the floating popup.
+    if (await ipc.platform.isWindowVisible()) {
+      this.appUrlToRestore.set(this.router.url);
+      ipc.platform.hideWindow();
+    } else {
+      this.appUrlToRestore.set(null);
+    }
+
+    // Title and route first, modal mode last: the window then shows (maps) as the
+    // popup, which window manager rules can match by title.
+    this.titleToRestore.set(document.title);
+    document.title = QUICK_ACCESS_WINDOW_TITLE;
+    await this.accountService.setShowHeader(false);
+    await this.router.navigate(route);
+    await this.desktopSettingsService.setModalMode(true, false, undefined, QUICK_ACCESS_SIZE);
+  }
+
+  /**
+   * Resolves true once the lock screen has finished unlocking, false if the user
+   * dismissed the popup with Escape first. The status alone is not enough: it changes
+   * before the lock screen is done, and leaving would destroy it mid-unlock.
+   */
+  private waitForUnlock(): Promise<boolean> {
+    return firstValueFrom(
+      race(
+        this.messageListener.messages$(UNLOCKED).pipe(map(() => true)),
+        fromEvent<KeyboardEvent>(document, "keydown").pipe(
+          filter((event) => event.key === "Escape"),
+          map(() => false),
+        ),
+      ),
+    );
+  }
+
   private async leaveModalMode(): Promise<void> {
     await this.desktopSettingsService.setModalMode(false);
     await this.accountService.setShowHeader(true);
+    const title = this.titleToRestore();
+    if (title != null) {
+      document.title = title;
+      this.titleToRestore.set(null);
+    }
   }
 }

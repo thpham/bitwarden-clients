@@ -4,7 +4,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -33,9 +32,6 @@ import { COPY_SHORTCUTS, QuickAccessField, quickAccessFields } from "./quick-acc
 
 /** Rows rendered at most; the search narrows a large vault long before this matters. */
 const MAX_RESULTS = 200;
-
-/** Not translated: window manager rules match it. */
-const QUICK_ACCESS_WINDOW_TITLE = "Bitwarden Quick Access";
 
 const byName = (a: CipherView, b: CipherView) => (a.name ?? "").localeCompare(b.name ?? "");
 
@@ -126,12 +122,6 @@ export class QuickAccessComponent {
   private readonly hadFocus = signal(document.hasFocus());
 
   constructor() {
-    // A title of its own lets window managers tell the popup from the full app, e.g. a
-    // Hyprland rule that floats it. Set while the window is still hidden.
-    const previousTitle = document.title;
-    document.title = QUICK_ACCESS_WINDOW_TITLE;
-    inject(DestroyRef).onDestroy(() => (document.title = previousTitle));
-
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((query) => this.quickAccessService.lastQuery.set(query));

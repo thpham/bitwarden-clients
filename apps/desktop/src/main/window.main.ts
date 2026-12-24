@@ -270,8 +270,8 @@ export class WindowMain {
             // icon or terminal while already running). Always bring us to the foreground.
             await this.startup;
             if (argv.includes(QUICK_ACCESS_FLAG)) {
-              // The renderer shows the window itself, as the Quick Access popup or, when
-              // the vault is locked, as the full app. Focusing here would flash the full window.
+              // The renderer shows the window itself, as the Quick Access popup (with the lock
+              // screen in it when the vault is locked). Focusing here would flash the full window.
             } else if (this.focusWindowCallback != null) {
               void this.focusWindowCallback();
             } else {

@@ -256,12 +256,12 @@
               >
                 {{ "editShortcut" | i18n }}
               </a>
+              @if (quickAccessShortcutUnavailable()) {
+                <span class="tw-mt-1 tw-block tw-text-danger" role="alert">
+                  {{ "quickAccessShortcutUnavailable" | i18n }}
+                </span>
+              }
             </bit-hint>
-            @if (quickAccessShortcutUnavailable()) {
-              <p class="tw-mb-0 tw-mt-1 tw-text-sm tw-text-danger" role="alert">
-                {{ "quickAccessShortcutUnavailable" | i18n }}
-              </p>
-            }
           }
         </bit-form-control>
 

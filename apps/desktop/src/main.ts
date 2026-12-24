@@ -93,6 +93,7 @@ import {
   OPEN_QUICK_ACCESS_COMMAND,
   QUICK_ACCESS_FLAG,
 } from "./vault/quick-access/quick-access-command";
+import { createQuickAccessPlatform } from "./vault/quick-access/quick-access-platform";
 import { QuickAccessSettingsService } from "./vault/quick-access/quick-access-settings.service";
 
 export class Main {
@@ -305,6 +306,7 @@ export class Main {
       (arg) => this.processDeepLink(arg),
       (win) => this.trayMain.setupWindowListeners(win),
       () => this.trayMain.restoreFromTray(),
+      createQuickAccessPlatform(process.platform, app),
     );
 
     this.biometricsService = new MainBiometricsService(

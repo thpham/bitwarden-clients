@@ -17,11 +17,15 @@ import { processisolations } from "@bitwarden/desktop-napi";
 import { BiometricStateService } from "@bitwarden/key-management";
 
 import { SafeShell } from "../platform/main/safe-shell.main";
-import { WindowState } from "../platform/models/domain/window-state";
+import { ModalModeState, WindowState } from "../platform/models/domain/window-state";
 import { applyMainWindowStyles, applyPopupModalStyles } from "../platform/popup-modal-styles";
 import { DesktopSettingsService } from "../platform/services/desktop-settings.service";
 import { cleanUserAgent, DEV_ICON_FILE, isDev } from "../utils";
 import { QUICK_ACCESS_FLAG } from "../vault/quick-access/quick-access-command";
+import {
+  DefaultQuickAccessPlatform,
+  QuickAccessPlatform,
+} from "../vault/quick-access/quick-access-platform";
 
 import {
   isFlatpak,
@@ -130,6 +134,43 @@ export function shouldBypassXdgPortalFileDialogs(): boolean {
  */
 export const XDG_PORTAL_BYPASS_REQUIRED_VERSION = "999";
 
+/**
+ * Applies a modal mode change to the window: the popup styles when entering, the main
+ * window's when leaving. Quick Access's popup is shown and left through the platform layer
+ * (it opens over other apps and gives the focus back); a passkey popup is shown and hidden
+ * as is.
+ */
+export function applyModalModeChange(
+  win: BrowserWindow,
+  lastValue: ModalModeState,
+  newValue: ModalModeState,
+  mainWindowState: WindowState,
+  quickAccessPlatform: QuickAccessPlatform,
+) {
+  if (lastValue.isModalModeActive && !newValue.isModalModeActive) {
+    // Reset the window state to the main window state
+    applyMainWindowStyles(win, mainWindowState);
+    if (lastValue.quickAccess != null) {
+      quickAccessPlatform.leavePopup(win, newValue.quickAccess?.showApp ?? false);
+    } else {
+      // Because modal is used in front of another app, UX wise it makes sense to hide the main window when leaving modal mode.
+      win.hide();
+    }
+  } else if (newValue.isModalModeActive) {
+    applyPopupModalStyles(
+      win,
+      newValue.showTrafficButtons,
+      newValue.modalPosition,
+      newValue.modalSize,
+    );
+    if (newValue.quickAccess != null) {
+      quickAccessPlatform.showPopup(win);
+    } else {
+      win.show();
+    }
+  }
+}
+
 export class WindowMain {
   win: BrowserWindow;
   isQuitting = false;
@@ -156,6 +197,7 @@ export class WindowMain {
     private argvCallback: (argv: string[]) => void = null,
     private createWindowCallback: (win: BrowserWindow) => void,
     private focusWindowCallback: () => Promise<void> | void = null,
+    private quickAccessPlatform: QuickAccessPlatform = new DefaultQuickAccessPlatform(),
   ) {}
 
   init(show: boolean = true): Promise<any> {
@@ -235,22 +277,16 @@ export class WindowMain {
         pairwise(),
         concatMap(async ([lastValue, newValue]) => {
           this.withWindow((win) => {
-            if (lastValue.isModalModeActive && !newValue.isModalModeActive) {
-              // Reset the window state to the main window state
-              applyMainWindowStyles(win, this.windowStates[mainWindowSizeKey]);
-              // Because modal is used in front of another app, UX wise it makes sense to hide the main window when leaving modal mode.
-              win.hide();
-            } else if (newValue.isModalModeActive) {
-              // Apply the popup modal styles
+            if (newValue.isModalModeActive) {
               this.logService.info("Applying popup modal styles", newValue.modalPosition);
-              applyPopupModalStyles(
-                win,
-                newValue.showTrafficButtons,
-                newValue.modalPosition,
-                newValue.modalSize,
-              );
-              win.show();
             }
+            applyModalModeChange(
+              win,
+              lastValue,
+              newValue,
+              this.windowStates[mainWindowSizeKey],
+              this.quickAccessPlatform,
+            );
           });
         }),
       )

@@ -15,4 +15,9 @@ export class ModalModeState {
   showTrafficButtons?: boolean;
   modalPosition?: { x: number; y: number }; // Modal position is often passed from the native UI
   modalSize?: { width: number; height: number }; // Defaults to the passkey popup's size
+  /**
+   * Set while the popup is Quick Access (not a passkey prompt). On leaving, `showApp` says
+   * whether the full app comes back next, or the focus returns to the app used before.
+   */
+  quickAccess?: { showApp?: boolean };
 }

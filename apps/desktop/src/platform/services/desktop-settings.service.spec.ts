@@ -48,4 +48,13 @@ describe("DesktopSettingsService", () => {
       },
     );
   });
+
+  it("keeps the Quick Access marker of the modal mode", async () => {
+    const sut = new DesktopSettingsService(stateProvider, false);
+    await sut.setModalMode(true, false, undefined, { width: 580, height: 440 }, {});
+    expect((await firstValueFrom(sut.modalMode$)).quickAccess).toEqual({});
+
+    await sut.setModalMode(false, undefined, undefined, undefined, { showApp: true });
+    expect((await firstValueFrom(sut.modalMode$)).quickAccess).toEqual({ showApp: true });
+  });
 });

@@ -14,6 +14,7 @@ import { BiometricStateService } from "@bitwarden/key-management";
 import { SafeShell } from "../platform/main/safe-shell.main";
 import { ModalModeState } from "../platform/models/domain/window-state";
 import { DesktopSettingsService } from "../platform/services/desktop-settings.service";
+import { QuickAccessPlatform } from "../vault/quick-access/quick-access-platform";
 
 // window.main.ts registers a privileged scheme at module load time, which
 // requires the electron runtime. Mock the surface the module touches on
@@ -40,7 +41,12 @@ jest.mock("@bitwarden/desktop-napi", () => ({
 }));
 
 import { isSnapStore } from "./platform-utils.main";
-import { isConfinedSnap, shouldBypassXdgPortalFileDialogs, WindowMain } from "./window.main";
+import {
+  applyModalModeChange,
+  isConfinedSnap,
+  shouldBypassXdgPortalFileDialogs,
+  WindowMain,
+} from "./window.main";
 
 describe("WindowMain", () => {
   describe("isLocalBundleUrl", () => {
@@ -425,6 +431,63 @@ describe("WindowMain", () => {
 
       expect(desktopSettingsService.setAlwaysOnTop).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("applyModalModeChange", () => {
+  let win: MockProxy<BrowserWindow>;
+  let platform: MockProxy<QuickAccessPlatform>;
+  const off: ModalModeState = { isModalModeActive: false };
+  const passkey: ModalModeState = { isModalModeActive: true, showTrafficButtons: true };
+  const quickAccess: ModalModeState = {
+    isModalModeActive: true,
+    showTrafficButtons: false,
+    modalSize: { width: 580, height: 440 },
+    quickAccess: {},
+  };
+
+  beforeEach(() => {
+    win = mock<BrowserWindow>();
+    platform = mock<QuickAccessPlatform>();
+  });
+
+  it("shows and hides a passkey popup as before, without the Quick Access platform", () => {
+    applyModalModeChange(win, off, passkey, {}, platform);
+    expect(win.show).toHaveBeenCalled();
+
+    applyModalModeChange(win, passkey, off, {}, platform);
+    expect(win.hide).toHaveBeenCalled();
+
+    expect(platform.showPopup).not.toHaveBeenCalled();
+    expect(platform.leavePopup).not.toHaveBeenCalled();
+  });
+
+  it("lets the platform show the Quick Access popup", () => {
+    applyModalModeChange(win, off, quickAccess, {}, platform);
+
+    expect(win.setSize).toHaveBeenCalledWith(580, 440);
+    expect(platform.showPopup).toHaveBeenCalledWith(win);
+    expect(win.show).not.toHaveBeenCalled();
+  });
+
+  it("lets the platform leave the Quick Access popup, giving the focus back", () => {
+    applyModalModeChange(win, quickAccess, off, {}, platform);
+
+    expect(win.setResizable).toHaveBeenCalledWith(true); // main window styles restored
+    expect(platform.leavePopup).toHaveBeenCalledWith(win, false);
+    expect(win.hide).not.toHaveBeenCalled();
+  });
+
+  it("tells the platform when the full app comes back after Quick Access", () => {
+    applyModalModeChange(
+      win,
+      quickAccess,
+      { isModalModeActive: false, quickAccess: { showApp: true } },
+      {},
+      platform,
+    );
+
+    expect(platform.leavePopup).toHaveBeenCalledWith(win, true);
   });
 });
 

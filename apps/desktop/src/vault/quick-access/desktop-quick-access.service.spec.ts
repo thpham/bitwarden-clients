@@ -6,7 +6,7 @@ import { BehaviorSubject, Subject } from "rxjs";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
-import { MessageListener } from "@bitwarden/common/platform/messaging";
+import { MessageListener, MessageSender } from "@bitwarden/common/platform/messaging";
 import { LogService } from "@bitwarden/logging";
 
 import { ModalModeState } from "../../platform/models/domain/window-state";
@@ -21,7 +21,8 @@ describe("DesktopQuickAccessService", () => {
   let accountService: MockProxy<AccountService>;
   let desktopSettingsService: MockProxy<DesktopSettingsService>;
   let router: MockProxy<Router>;
-  let messages$: Subject<{ command: string }>;
+  let messages$: Subject<{ command: string; status?: string }>;
+  let messageSender: MockProxy<MessageSender>;
   let activeAccountStatus$: BehaviorSubject<AuthenticationStatus>;
   let modalMode$: BehaviorSubject<ModalModeState>;
   let ipcPlatform: {
@@ -46,6 +47,7 @@ describe("DesktopQuickAccessService", () => {
     desktopSettingsService = mock<DesktopSettingsService>();
     router = mock<Router>();
     messages$ = new Subject();
+    messageSender = mock<MessageSender>();
 
     activeAccountStatus$ = new BehaviorSubject<AuthenticationStatus>(AuthenticationStatus.Unlocked);
     authService.activeAccountStatus$ = activeAccountStatus$;
@@ -77,6 +79,7 @@ describe("DesktopQuickAccessService", () => {
         { provide: Router, useValue: router },
         { provide: LogService, useValue: mock<LogService>() },
         { provide: MessageListener, useValue: new MessageListener(messages$) },
+        { provide: MessageSender, useValue: messageSender },
       ],
     });
     service = TestBed.inject(DesktopQuickAccessService);
@@ -87,14 +90,17 @@ describe("DesktopQuickAccessService", () => {
   });
 
   describe("open, with the vault unlocked", () => {
-    it("shows Quick Access in a 580x440 popup", async () => {
+    it("shows Quick Access in a 580x440 popup, marked as Quick Access", async () => {
       await service.open();
 
       expect(router.navigate).toHaveBeenCalledWith(["quick-access"]);
-      expect(desktopSettingsService.setModalMode).toHaveBeenCalledWith(true, false, undefined, {
-        width: 580,
-        height: 440,
-      });
+      expect(desktopSettingsService.setModalMode).toHaveBeenCalledWith(
+        true,
+        false,
+        undefined,
+        { width: 580, height: 440 },
+        {},
+      );
     });
 
     it("routes and titles the window before showing it, so window manager rules match", async () => {
@@ -119,6 +125,13 @@ describe("DesktopQuickAccessService", () => {
       expect(ipcPlatform.hideWindow).toHaveBeenCalled();
 
       await service.close();
+      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(
+        false,
+        undefined,
+        undefined,
+        undefined,
+        { showApp: true },
+      );
       expect(router.navigateByUrl).toHaveBeenCalledWith("/vault?itemId=abc");
       expect(ipcPlatform.focusWindow).toHaveBeenCalled();
     });
@@ -138,7 +151,13 @@ describe("DesktopQuickAccessService", () => {
       await service.open();
       await service.close();
 
-      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(false);
+      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(
+        false,
+        undefined,
+        undefined,
+        undefined,
+        { showApp: false },
+      );
       expect(router.navigateByUrl).toHaveBeenCalledWith("/");
       expect(ipcPlatform.focusWindow).not.toHaveBeenCalled();
     });
@@ -156,12 +175,35 @@ describe("DesktopQuickAccessService", () => {
       await service.open();
       await service.openInApp("cipher-1");
 
-      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(false);
+      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(
+        false,
+        undefined,
+        undefined,
+        undefined,
+        { showApp: true },
+      );
       expect(router.navigate).toHaveBeenLastCalledWith(["/vault"], {
         queryParams: { itemId: "cipher-1" },
       });
       expect(ipcPlatform.focusWindow).toHaveBeenCalled();
       expect(document.title).toBe("Bitwarden");
+    });
+  });
+
+  describe("shortcut status", () => {
+    it("asks the main process for the status on init", () => {
+      service.init();
+
+      expect(messageSender.send).toHaveBeenCalledWith("getQuickAccessShortcutStatus");
+    });
+
+    it("starts off and follows the status the main process reports", () => {
+      expect(service.shortcutStatus()).toBe("off");
+
+      service.init();
+      messages$.next({ command: "quickAccessShortcutStatus", status: "unavailable" });
+
+      expect(service.shortcutStatus()).toBe("unavailable");
     });
   });
 
@@ -173,10 +215,13 @@ describe("DesktopQuickAccessService", () => {
       await tick();
 
       expect(router.navigate).toHaveBeenCalledWith(["/lock", { "disable-redirect": true }]);
-      expect(desktopSettingsService.setModalMode).toHaveBeenCalledWith(true, false, undefined, {
-        width: 580,
-        height: 440,
-      });
+      expect(desktopSettingsService.setModalMode).toHaveBeenCalledWith(
+        true,
+        false,
+        undefined,
+        { width: 580, height: 440 },
+        {},
+      );
       expect(document.title).toBe("Bitwarden Quick Access");
     });
 
@@ -218,7 +263,13 @@ describe("DesktopQuickAccessService", () => {
       pressEscape();
       await opened;
 
-      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(false);
+      expect(desktopSettingsService.setModalMode).toHaveBeenLastCalledWith(
+        false,
+        undefined,
+        undefined,
+        undefined,
+        { showApp: false },
+      );
       expect(router.navigate).not.toHaveBeenCalledWith(["quick-access"]);
       // A later unlock no longer opens anything.
       unlockVault();

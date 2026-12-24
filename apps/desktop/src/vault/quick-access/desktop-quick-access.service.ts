@@ -6,16 +6,28 @@ import { concatMap, filter, firstValueFrom, fromEvent, map, race } from "rxjs";
 import { AccountService } from "@bitwarden/common/auth/abstractions/account.service";
 import { AuthService } from "@bitwarden/common/auth/abstractions/auth.service";
 import { AuthenticationStatus } from "@bitwarden/common/auth/enums/authentication-status";
-import { CommandDefinition, MessageListener } from "@bitwarden/common/platform/messaging";
+import {
+  CommandDefinition,
+  MessageListener,
+  MessageSender,
+} from "@bitwarden/common/platform/messaging";
 import { LogService } from "@bitwarden/logging";
 
 import { DesktopSettingsService } from "../../platform/services/desktop-settings.service";
 
-import { OPEN_QUICK_ACCESS_COMMAND } from "./quick-access-command";
+import {
+  GET_QUICK_ACCESS_SHORTCUT_STATUS_COMMAND,
+  OPEN_QUICK_ACCESS_COMMAND,
+  QUICK_ACCESS_SHORTCUT_STATUS_COMMAND,
+  QuickAccessShortcutStatus,
+} from "./quick-access-command";
 
 const OPEN_QUICK_ACCESS = new CommandDefinition<Record<string, never>>(OPEN_QUICK_ACCESS_COMMAND);
 /** Sent by the lock screen once it has finished unlocking (migrations, sync started). */
 const UNLOCKED = new CommandDefinition<Record<string, never>>("unlocked");
+const SHORTCUT_STATUS = new CommandDefinition<{ status: QuickAccessShortcutStatus }>(
+  QUICK_ACCESS_SHORTCUT_STATUS_COMMAND,
+);
 
 export const QUICK_ACCESS_ROUTE = "quick-access";
 
@@ -35,6 +47,7 @@ const QUICK_ACCESS_WINDOW_TITLE = "Bitwarden Quick Access";
 @Injectable({ providedIn: "root" })
 export class DesktopQuickAccessService {
   private readonly messageListener = inject(MessageListener);
+  private readonly messageSender = inject(MessageSender);
   private readonly authService = inject(AuthService);
   private readonly accountService = inject(AccountService);
   private readonly desktopSettingsService = inject(DesktopSettingsService);
@@ -44,6 +57,9 @@ export class DesktopQuickAccessService {
 
   /** The last search, offered again (selected) on the next opening. Memory only. */
   readonly lastQuery = signal("");
+
+  /** Whether the main process holds the global shortcut, as it last reported. */
+  readonly shortcutStatus = signal<QuickAccessShortcutStatus>(QuickAccessShortcutStatus.Off);
 
   /**
    * The full app's page when Quick Access opened over it, shown again on close; null
@@ -60,6 +76,13 @@ export class DesktopQuickAccessService {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
+
+    this.messageListener
+      .messages$(SHORTCUT_STATUS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ status }) => this.shortcutStatus.set(status));
+    // The main process may have registered the shortcut before this renderer listened.
+    this.messageSender.send(GET_QUICK_ACCESS_SHORTCUT_STATUS_COMMAND);
   }
 
   async open(): Promise<void> {
@@ -97,9 +120,10 @@ export class DesktopQuickAccessService {
   }
 
   async close(): Promise<void> {
-    // Leaving modal mode restores the main window's styles and hides it.
-    await this.leaveModalMode();
     const appUrl = this.appUrlToRestore();
+    // Leaving modal mode restores the main window's styles and hides it; the app comes
+    // back only if it was open before, otherwise the focus returns to the previous app.
+    await this.leaveModalMode(appUrl != null);
     await this.router.navigateByUrl(appUrl ?? "/");
     if (appUrl != null) {
       // The full app was open before: bring it back as it was.
@@ -109,7 +133,7 @@ export class DesktopQuickAccessService {
 
   /** Closes Quick Access and shows the item in the full app. */
   async openInApp(cipherId: string): Promise<void> {
-    await this.leaveModalMode();
+    await this.leaveModalMode(true);
     await this.router.navigate(["/vault"], { queryParams: { itemId: cipherId } });
     ipc.platform.focusWindow();
   }
@@ -132,7 +156,7 @@ export class DesktopQuickAccessService {
     document.title = QUICK_ACCESS_WINDOW_TITLE;
     await this.accountService.setShowHeader(false);
     await this.router.navigate(route);
-    await this.desktopSettingsService.setModalMode(true, false, undefined, QUICK_ACCESS_SIZE);
+    await this.desktopSettingsService.setModalMode(true, false, undefined, QUICK_ACCESS_SIZE, {});
   }
 
   /**
@@ -152,8 +176,11 @@ export class DesktopQuickAccessService {
     );
   }
 
-  private async leaveModalMode(): Promise<void> {
-    await this.desktopSettingsService.setModalMode(false);
+  /** `showApp`: whether the full app is shown next, so the platform keeps the app active. */
+  private async leaveModalMode(showApp: boolean): Promise<void> {
+    await this.desktopSettingsService.setModalMode(false, undefined, undefined, undefined, {
+      showApp,
+    });
     await this.accountService.setShowHeader(true);
     const title = this.titleToRestore();
     if (title != null) {

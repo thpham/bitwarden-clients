@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, NO_ERRORS_SCHEMA } from "@angular/core";
+import { ChangeDetectionStrategy, Component, input, NO_ERRORS_SCHEMA, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { mock } from "jest-mock-extended";
@@ -69,6 +69,10 @@ import { DesktopAutotypeService } from "../../autofill/services/desktop-autotype
 import { DesktopBiometricsService } from "../../key-management/biometrics/desktop.biometrics.service";
 import * as enMessages from "../../locales/en/messages.json";
 import { DesktopSettingsService } from "../../platform/services/desktop-settings.service";
+import { DesktopQuickAccessService } from "../../vault/quick-access/desktop-quick-access.service";
+import { QuickAccessShortcutStatus } from "../../vault/quick-access/quick-access-command";
+import { QuickAccessSettingsService } from "../../vault/quick-access/quick-access-settings.service";
+import { QuickAccessShortcutDialogComponent } from "../../vault/quick-access/quick-access-shortcut-dialog.component";
 import { NativeMessagingManifestService } from "../services/native-messaging-manifest.service";
 
 import { SettingsDialogComponent } from "./settings-dialog.component";
@@ -126,6 +130,8 @@ describe("SettingsDialogComponent", () => {
   const configService = mock<ConfigService>();
   const userVerificationService = mock<UserVerificationService>();
   const vaultCopyButtonsService = mock<VaultCopyButtonsService>();
+  const quickAccessSettingsService = mock<QuickAccessSettingsService>();
+  const quickAccessShortcutStatus = signal<QuickAccessShortcutStatus>("off");
 
   const mockUserKey = new SymmetricCryptoKey(new Uint8Array(64)) as UserKey;
 
@@ -193,6 +199,11 @@ describe("SettingsDialogComponent", () => {
         { provide: BillingAccountProfileStateService, useValue: billingAccountProfileStateService },
         { provide: PremiumUpgradeNudgeService, useValue: premiumUpgradeNudgeService },
         { provide: VaultCopyButtonsService, useValue: vaultCopyButtonsService },
+        { provide: QuickAccessSettingsService, useValue: quickAccessSettingsService },
+        {
+          provide: DesktopQuickAccessService,
+          useValue: { shortcutStatus: quickAccessShortcutStatus },
+        },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -239,6 +250,9 @@ describe("SettingsDialogComponent", () => {
     billingAccountProfileStateService.hasPremiumFromAnySource$.mockReturnValue(of(false));
     configService.getFeatureFlag$.mockReturnValue(of(false));
     vaultCopyButtonsService.showQuickCopyActions$ = of(false);
+    quickAccessSettingsService.enabled$ = of(false);
+    quickAccessSettingsService.shortcut$ = of(["CommandOrControl", "Shift", "Space"]);
+    quickAccessShortcutStatus.set("off");
     desktopAutofillService.refreshPasskeyProviderState.mockResolvedValue({
       registered: false,
       enabled: false,
@@ -1685,6 +1699,98 @@ describe("SettingsDialogComponent", () => {
         expect(desktopAutotypeService.setAutotypeEnabledState).toHaveBeenCalledWith(true);
         expect(desktopAutotypeMvpService.setAutotypeEnabledState).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("Quick Access shortcut", () => {
+    const checkbox = () =>
+      fixture.debugElement.query(By.css("input[formControlName='enableQuickAccessShortcut']"));
+    const row = () => checkbox().nativeElement.closest("bit-form-control") as HTMLElement;
+
+    async function render(device = DeviceType.WindowsDesktop) {
+      platformUtilsService.getDevice.mockReturnValue(device);
+      fixture = TestBed.createComponent(SettingsDialogComponent);
+      component = fixture.componentInstance;
+      await component.ngOnInit();
+      fixture.detectChanges();
+    }
+
+    it("renders unchecked, with the shortcut, and saves the setting when checked", async () => {
+      await render();
+
+      expect(checkbox().nativeElement.checked).toBe(false);
+      expect(row().textContent).toContain("Ctrl + Shift + Space");
+
+      checkbox().nativeElement.click();
+      await new Promise(process.nextTick);
+
+      expect(quickAccessSettingsService.setEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it("shows the macOS key symbols on a Mac", async () => {
+      await render(DeviceType.MacOsDesktop);
+
+      expect(row().textContent).toContain("⌘ ⇧ Space");
+    });
+
+    it("tells Linux users about the desktop shortcut for Wayland", async () => {
+      quickAccessSettingsService.enabled$ = of(true);
+      await render(DeviceType.LinuxDesktop);
+
+      expect(row().textContent).toContain("quickAccessShortcutLinuxDesc");
+    });
+
+    it("shows an error when the shortcut cannot be registered", async () => {
+      quickAccessSettingsService.enabled$ = of(true);
+      quickAccessShortcutStatus.set("unavailable");
+      await render();
+
+      expect(row().textContent).toContain("quickAccessShortcutUnavailable");
+    });
+
+    it("pauses the shortcut while editing and saves the new one", async () => {
+      quickAccessSettingsService.enabled$ = of(true);
+      dialogService.open.mockReturnValue({ closed: of(["Alt", "K"]) } as any);
+      await render();
+
+      await (component as any).editQuickAccessShortcut();
+
+      expect(quickAccessSettingsService.setEnabled.mock.calls).toEqual([[false], [true]]);
+      expect(dialogService.open).toHaveBeenCalledWith(
+        QuickAccessShortcutDialogComponent,
+        expect.objectContaining({ data: { shortcut: ["CommandOrControl", "Shift", "Space"] } }),
+      );
+      expect(quickAccessSettingsService.setEnabled.mock.invocationCallOrder[0]).toBeLessThan(
+        dialogService.open.mock.invocationCallOrder[0],
+      );
+      expect(quickAccessSettingsService.setShortcut).toHaveBeenCalledWith(["Alt", "K"]);
+    });
+
+    it("turns the shortcut back on, unchanged, when editing is cancelled", async () => {
+      quickAccessSettingsService.enabled$ = of(true);
+      dialogService.open.mockReturnValue({ closed: of(undefined) } as any);
+      await render();
+
+      await (component as any).editQuickAccessShortcut();
+
+      expect(quickAccessSettingsService.setEnabled).toHaveBeenLastCalledWith(true);
+      expect(quickAccessSettingsService.setShortcut).not.toHaveBeenCalled();
+    });
+
+    it("defines every key the Quick Access row and dialog use", () => {
+      const keys = [
+        "quickAccessShortcut",
+        "quickAccessShortcutDesc",
+        "quickAccessShortcutLinuxDesc",
+        "quickAccessShortcutUnavailable",
+        "quickAccessShortcutDialogTitle",
+        "quickAccessShortcutDialogHelp",
+        "editShortcut",
+        "typeShortcut",
+      ];
+      const messages: Record<string, { message?: string }> = enMessages;
+
+      expect(keys.filter((key) => !messages[key]?.message)).toEqual([]);
     });
   });
 

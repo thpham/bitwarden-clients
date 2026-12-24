@@ -1695,6 +1695,20 @@
     "message": "Open in Bitwarden",
     "description": "Quick Access action that closes the panel and shows the item in the full app."
   },
+  "quickAccessShortcut": {
+    "message": "Quick Access shortcut",
+    "description": "Settings checkbox that turns on the global keyboard shortcut opening Quick Access; the shortcut follows it."
+  },
+  "quickAccessShortcutDesc": {
+    "message": "Opens Quick Access from any app, to search the vault and copy a field."
+  },
+  "quickAccessShortcutLinuxDesc": {
+    "message": "On Wayland desktops, add a shortcut in your desktop's settings that runs: bitwarden --quick-access",
+    "description": "\"bitwarden --quick-access\" is a command and must not be translated."
+  },
+  "quickAccessShortcutUnavailable": {
+    "message": "This shortcut is used by another app or cannot be registered. Choose another."
+  },
   "quickAccessShortcutDialogTitle": {
     "message": "Quick Access shortcut",
     "description": "Title of the dialog that sets the global keyboard shortcut opening Quick Access."

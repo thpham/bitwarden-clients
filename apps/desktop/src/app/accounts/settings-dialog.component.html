@@ -232,6 +232,43 @@
           <input
             type="checkbox"
             bitCheckbox
+            formControlName="enableQuickAccessShortcut"
+            (change)="saveEnableQuickAccessShortcut()"
+          />
+          <bit-label>
+            <span class="tw-flex tw-items-center tw-gap-2">
+              {{ "quickAccessShortcut" | i18n }}
+              <code>{{ quickAccessShortcutText() }}</code>
+            </span>
+          </bit-label>
+          @if (form.value.enableQuickAccessShortcut) {
+            <bit-hint>
+              {{ "quickAccessShortcutDesc" | i18n }}
+              @if (isLinux) {
+                {{ "quickAccessShortcutLinuxDesc" | i18n }}
+              }
+              <a
+                class="tw-cursor-pointer"
+                bitLink
+                tabindex="0"
+                (click)="editQuickAccessShortcut(); $event.preventDefault()"
+                (keydown.enter)="editQuickAccessShortcut(); $event.preventDefault()"
+              >
+                {{ "editShortcut" | i18n }}
+              </a>
+            </bit-hint>
+            @if (quickAccessShortcutUnavailable()) {
+              <p class="tw-mb-0 tw-mt-1 tw-text-sm tw-text-danger" role="alert">
+                {{ "quickAccessShortcutUnavailable" | i18n }}
+              </p>
+            }
+          }
+        </bit-form-control>
+
+        <bit-form-control>
+          <input
+            type="checkbox"
+            bitCheckbox
             formControlName="enableHardwareAcceleration"
             (change)="saveHardwareAcceleration()"
           />

@@ -85,6 +85,14 @@ import { DesktopAutotypeService } from "../../autofill/services/desktop-autotype
 import { DesktopPremiumUpgradePromptService } from "../../billing/services/desktop-premium-upgrade-prompt.service";
 import { DesktopBiometricsService } from "../../key-management/biometrics/desktop.biometrics.service";
 import { DesktopSettingsService } from "../../platform/services/desktop-settings.service";
+import { DesktopQuickAccessService } from "../../vault/quick-access/desktop-quick-access.service";
+import { QuickAccessShortcutStatus } from "../../vault/quick-access/quick-access-command";
+import { QuickAccessSettingsService } from "../../vault/quick-access/quick-access-settings.service";
+import {
+  DEFAULT_QUICK_ACCESS_SHORTCUT,
+  formatQuickAccessShortcut,
+} from "../../vault/quick-access/quick-access-shortcut";
+import { QuickAccessShortcutDialogComponent } from "../../vault/quick-access/quick-access-shortcut-dialog.component";
 import { NativeMessagingManifestService } from "../services/native-messaging-manifest.service";
 
 const AUTOTYPE_NUDGE_OPTIONS: PremiumUpgradeNudgeOptions = {
@@ -165,6 +173,8 @@ export class SettingsDialogComponent implements OnInit {
   private readonly premiumUpgradeNudgeService = inject(PremiumUpgradeNudgeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly vaultCopyButtonsService = inject(VaultCopyButtonsService);
+  private readonly quickAccessSettingsService = inject(QuickAccessSettingsService);
+  private readonly desktopQuickAccessService = inject(DesktopQuickAccessService);
 
   protected readonly localeOptions: Option<string>[];
   protected readonly themeOptions: Option<string>[];
@@ -187,6 +197,16 @@ export class SettingsDialogComponent implements OnInit {
   protected readonly supportsBiometric = signal(false);
   protected readonly showEnableAutotype = signal(false);
   protected readonly showEnableAutotypeGa = signal(false);
+
+  private readonly quickAccessShortcutKeys = toSignal(this.quickAccessSettingsService.shortcut$, {
+    initialValue: [...DEFAULT_QUICK_ACCESS_SHORTCUT],
+  });
+  protected readonly quickAccessShortcutText = computed(() =>
+    formatQuickAccessShortcut(this.quickAccessShortcutKeys(), this.isMac),
+  );
+  protected readonly quickAccessShortcutUnavailable = computed(
+    () => this.desktopQuickAccessService.shortcutStatus() === QuickAccessShortcutStatus.Unavailable,
+  );
   protected readonly featureBasedUpgradePaths = toSignal(
     this.configService.getFeatureFlag$(FeatureFlag.PM42214_FeatureBasedUpgradePaths),
     { initialValue: false },
@@ -245,6 +265,7 @@ export class SettingsDialogComponent implements OnInit {
       disabled: true,
     }),
     autotypeGaShortcut: [null as string | null],
+    enableQuickAccessShortcut: false,
     theme: [null as Theme | null],
     locale: [null as string | null],
   });
@@ -361,6 +382,7 @@ export class SettingsDialogComponent implements OnInit {
       autotypeGaShortcut: this.getFormattedAutotypeShortcutText(
         (await firstValueFrom(this.desktopAutotypeService.autotypeKeyboardShortcut$)) ?? [],
       ),
+      enableQuickAccessShortcut: await firstValueFrom(this.quickAccessSettingsService.enabled$),
       theme: await firstValueFrom(this.themeStateService.selectedTheme$),
       locale: await firstValueFrom(this.i18nService.userSetLocale$),
     };
@@ -856,6 +878,29 @@ export class SettingsDialogComponent implements OnInit {
       this.getFormattedAutotypeShortcutText(newShortcutArray),
     );
     await this.desktopAutotypeService.setAutotypeKeyboardShortcutState(newShortcutArray);
+  }
+
+  protected async saveEnableQuickAccessShortcut() {
+    await this.quickAccessSettingsService.setEnabled(
+      this.form.value.enableQuickAccessShortcut ?? false,
+    );
+  }
+
+  protected async editQuickAccessShortcut() {
+    // Paused while the dialog is open, so pressing the current shortcut there doesn't open
+    // Quick Access; only offered while the shortcut is on, so it is turned back on after.
+    await this.quickAccessSettingsService.setEnabled(false);
+    try {
+      const dialogRef = QuickAccessShortcutDialogComponent.open(this.dialogService, {
+        shortcut: this.quickAccessShortcutKeys(),
+      });
+      const keys = await firstValueFrom(dialogRef.closed);
+      if (keys != null) {
+        await this.quickAccessSettingsService.setShortcut(keys);
+      }
+    } finally {
+      await this.quickAccessSettingsService.setEnabled(true);
+    }
   }
 
   protected async openAutotypeUpgradeNudge(checkbox: AbstractControl, event: MouseEvent) {
